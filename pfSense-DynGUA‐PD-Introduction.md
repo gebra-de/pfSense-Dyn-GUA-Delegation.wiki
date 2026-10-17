@@ -36,6 +36,6 @@ The WebUI provides guided workflows for creating, modifying, disabling, restorin
 
 DynGUA-PD is currently undergoing public beta validation. Automatic recovery from all ISP renumbering and service interruption scenarios is not yet fully qualified.
 
-Explore the [**User Guide**](https://github.com/gebra-de/pfSense-Dyn-GUA-Delegation/wiki/pfSense%E2%80%90Dyn%E2%80%90GUA%E2%80%90Delegation-User%E2%80%90Guide) for installation, configuration, prefix selection, operational workflows, and troubleshooting.
+Explore the [**User Guide**](https://github.com/gebra-de/pfSense-Dyn-GUA-Delegation/wiki/pfSense-DynGUA%E2%80%90PD-User-Guide) for installation, configuration, prefix selection, operational workflows, and troubleshooting.
 
 **Feedback, testing, and technical audits are welcome.**
