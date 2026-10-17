@@ -47,7 +47,7 @@ Configure WAN DHCPv6, the downstream Track Interface and native Kea DHCPv6 first
 
 Navigate to **Services → Dynamic GUA-PD**.
 
-<img width="1392" height="1130" alt="dyngua-pd_dashboard" src="https://github.com/user-attachments/assets/1dc85bc6-e76d-4a77-be57-7ac4d1b25c1a" />
+<img width="1190" height="768" alt="dyngua-pd_dashboard" src="https://github.com/user-attachments/assets/1dc85bc6-e76d-4a77-be57-7ac4d1b25c1a" />
 
 
 The page has these key fields:
