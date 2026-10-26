@@ -32,7 +32,8 @@ The WebUI provides guided workflows for creating, modifying, disabling, restorin
 
 ## Project Status
 
-**Current release: 0.8.1_9 Beta RC3 — pfSense CE 2.9.0**
+**Current release: Version 1.0.0 for pfSense CE 2.9.0**
+> Review the current limitations before deployment.
 
 DynGUA-PD is currently undergoing public beta validation. Automatic recovery from all ISP renumbering and service interruption scenarios is not yet fully qualified.
 
