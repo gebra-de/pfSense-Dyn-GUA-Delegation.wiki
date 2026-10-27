@@ -5,7 +5,7 @@
 DynGUA-PD manages downstream IPv6 prefix delegation on pfSense using native Track Interface configuration, Kea DHCPv6 and pfSense lease routing. This guide covers initial configuration, pool selection, assignment management and troubleshooting.
 
 > [!WARNING]
-> This is pre-release software. Back up your pfSense configuration before installation or changes, and validate the setup in a test environment first. Automatic recovery from all ISP renumbering, WAN failures, reboots and service reload sequences is not yet fully qualified.
+> This is pfSense third-party software. Back up your pfSense configuration before installation or changes, and validate the setup in a test environment first. Automatic recovery from all ISP renumbering, WAN failures, reboots and service reload sequences is fully tested but not verified in many setups.
 
 ## Contents
 
