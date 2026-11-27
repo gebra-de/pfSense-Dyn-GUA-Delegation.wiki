@@ -1,11 +1,11 @@
 # DynGUA-PD — User Guide
 
-**Release:** 0.8.1_9 Beta RC3 · **Platform:** pfSense CE 2.9.0
+**Release:** 1.0.0 · **Validated platforms:** pfSense CE 2.9.0, 2.9.1 and 2.9.2
 
 DynGUA-PD manages downstream IPv6 prefix delegation on pfSense using native Track Interface configuration, Kea DHCPv6 and pfSense lease routing. This guide covers initial configuration, pool selection, assignment management and troubleshooting.
 
 > [!WARNING]
-> This is pfSense third-party software. Back up your pfSense configuration before installation or changes, and validate the setup in a test environment first. Automatic recovery from all ISP renumbering, WAN failures, reboots and service reload sequences is fully tested but not verified in many setups.
+> This is pfSense third-party software. Back up your pfSense configuration before installation or changes, and validate the setup in a test environment first. Automatic prefix realignment has been validated for compatible upstream IA_PD changes, but successful recovery still depends on the available upstream space, native Kea state and downstream router behavior. Do not assume every network failure or renumbering scenario is recoverable without intervention.
 
 ## Contents
 
@@ -16,14 +16,16 @@ DynGUA-PD manages downstream IPv6 prefix delegation on pfSense using native Trac
 - [Create an assignment](#create-an-assignment)
 - [Manage existing assignments](#manage-existing-assignments)
 - [Resolve conflicts](#resolve-conflicts)
+- [ISP prefix changes and automatic realignment](#isp-prefix-changes-and-automatic-realignment)
 - [Firewall and routing](#firewall-and-routing)
 - [Diagnostics and limitations](#diagnostics-and-limitations)
+- [Upgrade and package persistence](#upgrade-and-package-persistence)
 
 ## Prerequisites and installation
 
 Required:
 
-- pfSense CE 2.9.0 or a compatible later version.
+- pfSense CE **2.9.0, 2.9.1 or 2.9.2** (validated targets).
 - WAN DHCPv6 client receiving an upstream **IA_PD**.
 - At least one enabled downstream **Track Interface** with active Kea DHCPv6 and one usable live Kea subnet.
 - Reachable Kea DHCPv6 UNIX control socket and Kea Lease Commands support.
@@ -32,14 +34,14 @@ Required:
 
 Router Advertisements are optional comparison evidence; they are **not** the authoritative source of the complete upstream IA_PD.
 
-DynGUA-PD is not yet in the official pfSense package repository. Obtain the package and its SHA256 checksum from the **signed beta-rc3 release assets**. Verify the checksum **against the separately published trusted value** before installation:
+DynGUA-PD is not yet in the official pfSense package repository. Download the package and its SHA256 checksum file from the [v1.0.0 release](https://github.com/gebra-de/pfSense-Dyn-GUA-Delegation/releases/tag/v1.0.0). Verify the checksum against a value obtained through a trusted channel before installation. The published release provides a SHA256 file; a hash file downloaded from the same source is an integrity check, not independent proof of authenticity:
 
 ```sh
-sha256 pfSense-pkg-dgpd-0.8.1_9.pkg
-pkg add -f ./pfSense-pkg-dgpd-0.8.1_9.pkg
+sha256 pfSense-pkg-dgpd-1.0.0.pkg
+pkg add -f ./pfSense-pkg-dgpd-1.0.0.pkg
 ```
 
-The first command computes a hash; it does not by itself establish authenticity. Back up the pfSense configuration before installation.
+The first command computes the local SHA256 digest. Compare it with the published and independently trusted digest before running `pkg add`. The v1.0.0 package release reports `b1efccd68e6f0122420539cf1e359adf4c79592b9fb0b698928b647bbc28e68b`. Back up the pfSense configuration before installation.
 
 Configure WAN DHCPv6, the downstream Track Interface and native Kea DHCPv6 first. DynGUA-PD does not replace those services.
 
@@ -49,6 +51,10 @@ Navigate to **Services → Dynamic GUA-PD**.
 
 <img width="1190" height="768" alt="dyngua-pd_dashboard" src="https://github.com/user-attachments/assets/1dc85bc6-e76d-4a77-be57-7ac4d1b25c1a" />
 
+
+Version 1.0.0 groups controls under **Assignment Workflow**, **Assignment State**, **Conflict Resolution**, and a dedicated **Save Settings** row. The **Usage** panel describes the effects and safety implications of each action.
+
+> **Screenshot note:** The embedded screenshots were provided for Beta RC3. The underlying concepts remain relevant, but the arrangement of buttons and messages differs in version 1.0.0; use the current WebUI labels and workflow rows when following the instructions.
 
 The page has these key fields:
 
@@ -61,6 +67,8 @@ The page has these key fields:
 | **PD Pool Prefix** | IPv6 network address for the pool, without `/length` |
 | **Pool LEN** | Length of the complete pool delegated by Kea to one downstream router |
 | **Allow Interface Management** | Explicit authorization for DGPD to manage the selected interface |
+| **Downstream Impact** | Requires acknowledgement when an existing delegation will be changed |
+| **Usage** | Detailed description of operations and safety implications |
 
 Only eligible interfaces appear in the selector. Changing the selected interface clears management consent.
 
@@ -108,10 +116,10 @@ This is the **existing ACTIVE assignment** visible in the screenshot, not a clai
 2. Optionally click **Propose** to copy a free candidate into the editor. **This does not save or reserve it.** Alternatively choose a pool manually as described above.
 3. Check **Allow Interface Management** to explicitly grant DGPD ownership of this interface. Existing native PD assignments are protected until authorization.
 4. Click **Apply Assignment**. DGPD revalidates the pool and **stages** the native configuration change; this is **not** the final save.
-5. Click **Save Settings**. This runs the native pfSense DHCPv6 save routine, verifies the live Kea pool and finalizes DGPD state.
+5. Click **Save Settings** in its dedicated workflow row. This runs the native pfSense DHCPv6 save routine, verifies the live Kea pool and finalizes DGPD state. While the save runs, the WebUI shows progress and prevents repeated submissions.
 6. Confirm that **Current Assignment** shows **ACTIVE**, and test the downstream router's IA_PD lease, route and actual IPv6 connectivity.
 
-If an existing delegation will change, acknowledge the **Downstream Impact** warning when presented. Changes may interrupt active downstream clients.
+If an existing delegation will change, acknowledge the **Downstream Impact** warning when presented. Changes may interrupt active downstream clients. A staged operation remains visible until it is committed or explicitly resolved.
 
 ### Assignment states
 
@@ -146,7 +154,23 @@ If an existing delegation will change, acknowledge the **Downstream Impact** war
 
 Do not choose a conflict action blindly. First inspect **Current Assignment**, the upstream pool, the native DHCPv6 settings and the log. Native changes can be adopted only after validation, including agreement with the live Kea configuration.
 
-**ISP renumbering:** If the upstream IA_PD changes, a previous downstream pool may become `STALE`. Confirm the new upstream delegation, inspect the available candidates, and plan a valid replacement. Automatic handling of every renumbering and recovery sequence remains under beta validation. A downstream router may need a DHCPv6-PD renewal or manual reconfiguration.
+If the upstream IA_PD changes, the package attempts a safe realignment when a valid replacement pool exists. If no safe replacement is available, the old pool is disabled and reported as `STALE`. See the following section for what to verify.
+
+## ISP prefix changes and automatic realignment
+
+Version 1.0.0 supports automatic realignment of managed downstream pools after a compatible upstream IA_PD change. The allocator checks the current upstream delegation and occupied space before selecting a replacement. It does not overwrite unrelated native configuration.
+
+In the November 27, 2026 compatibility validation on pfSense CE 2.9.2, an existing managed `/62` assignment was automatically realigned after the upstream IA_PD changed. Its state remained **ACTIVE**, and the interface-specific and aggregate DGPD firewall aliases were refreshed.
+
+After an ISP prefix change:
+
+1. Open **Services → Dynamic GUA-PD** and inspect **Upstream Pool**.
+2. Check **Current Assignment**. **ACTIVE** indicates that the saved assignment, native configuration and live Kea pool agree; **STALE** or **CONFLICT** requires investigation.
+3. Confirm the new prefix appears in the appropriate `DGPD_<INTERFACE>_PD` alias and `DGPD_ALL_PD`.
+4. Verify the downstream router receives a usable IA_PD lease and that routing and IPv6 connectivity work. A downstream router may need to renew its lease.
+5. If automatic realignment was not possible, review free candidates and any conflicting native settings before applying a new assignment.
+
+Realignment requires an upstream-contained, correctly aligned and collision-free replacement pool. Historical leases and other reservations may prevent immediate reuse. A successful upstream update does not guarantee that every downstream router immediately adopts the new prefix.
 
 ## Firewall and routing
 
@@ -173,9 +197,24 @@ The native package log is `/var/log/dgpd.log` and can be found **Logging -> Pack
 
 Before reporting a failure, collect the current assignment state, observed upstream IA_PD, chosen pool and length, whether native save completed, the live Kea pool status and relevant DGPD log messages. Avoid sharing sensitive network configuration publicly without review.
 
-**Beta RC3 limitations:** full automatic handling of every ISP renumber, WAN failure, reboot and service reload remains under validation; historical Kea leases may block reuse; downstream routers may require renewal after prefix changes; external native changes may require explicit conflict resolution.
+**Version 1.0.0 limitations:** automatic realignment requires a valid replacement pool; otherwise a stale assignment is disabled. Historical Kea leases may block reuse. Downstream routers may require renewal after prefix changes. External native modifications may require explicit conflict resolution. Router Advertisements remain comparison evidence, not an authoritative IA_PD source. The documented validation cannot guarantee recovery for every ISP, WAN or downstream router combination.
+
+## Upgrade and package persistence
+
+DynGUA-PD 1.0.0 is not currently distributed through the official pfSense package repository. An upgrade of pfSense can therefore remove the manually installed package even when its saved configuration is retained.
+
+After a pfSense upgrade, check whether the package is installed:
+
+```sh
+pkg info pfSense-pkg-dgpd
+```
+
+If it is missing, obtain a verified package appropriate for the target release and reinstall it. Then check the saved assignment, live Kea pool, firewall aliases and downstream connectivity. During the documented pfSense CE 2.9.2 validation, reinstalling version 1.0.0 resumed the retained assignment.
+
+The release notes report successful functional validation on pfSense CE **2.9.0, 2.9.1 and 2.9.2** and a dedicated rebuild and test on pfSense CE 2.9.2 / FreeBSD 16 amd64. These results do not establish compatibility with untested future pfSense releases.
+
+See the [project README](README.md), [release notes](RELEASE_NOTES.md) and [v1.0.0 release](https://github.com/gebra-de/pfSense-Dyn-GUA-Delegation/releases/tag/v1.0.0) for the published build and validation information.
 
 ---
 
-*Guide scope: DynGUA-PD 0.8.1_9 Beta RC3. Screenshots reflect the supplied RC3 WebUI. Validate procedures against the installed build before production deployment.*
-
+*Guide scope: DynGUA-PD 1.0.0. The screenshots above originate from the earlier Beta RC3 WebUI and may not show the 1.0.0 control layout. Verify operational actions against the installed build.*
